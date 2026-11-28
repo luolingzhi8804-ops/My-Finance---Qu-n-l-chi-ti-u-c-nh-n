@@ -1,8 +1,8 @@
 <!doctype html>
 <html lang="vi"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#5f87c4"><title>My Finance</title>
-<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="My Finance"><meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#5f87c4"><title>My Finance - Quản lý chi tiêu cá nhân</title>
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icon-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="My Finance"><meta name="apple-mobile-web-app-status-bar-style" content="default">
 <style>
 :root{--bg:#f6f8fb;--card:#fff;--ink:#2f3a4a;--mut:#7b8794;--line:#e4eaf2;--ac:#5f87c4;--ac2:#e4edf9;--onac:#fff;--pos:#3f8f74;--neg:#d0697b;color-scheme:light}
 @media(prefers-color-scheme:dark){:root{--bg:#14181f;--card:#1d232c;--ink:#eaf0f7;--mut:#98a5b5;--line:#2c3542;--ac:#8fb0e3;--ac2:#243044;--onac:#10203a;--pos:#7fd1b0;--neg:#f19aa9;color-scheme:dark}}
@@ -66,6 +66,10 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const nz=v=>String(v??'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d');
 const D0=()=>({initial:{bank:0,cash:0},transactions:[],debts:[],goals:[],adjustments:[],weeklySavings:[],budgets:{},recurring:[],categories:['Lương','Trà sữa / Ăn uống','Shopee','Di chuyển','Học tập','Gia đình','Giải trí','Khác'],spaylater:[],spayLimit:0,dad:{amount:0,person:'Bố'}});
 const INC=['Lương','Thu nhập khác'],PAL=['#6f93c8','#f0a6b4','#9c8fd6','#7cc4a8','#f1c27d','#8ccbe0','#b4bcc7','#e59a7f'];
+const THEMES={mint:['Bạc hà',['#f4faf7','#4f9d8a','#e1f3ec'],['#86d0b9','#1f3a33']],pink:['Hồng phấn',['#fdf6f8','#cf6a86','#fbe4ea'],['#f0a0b4','#3d2530']],lav:['Tím lavender',['#f7f6fc','#8a78c8','#ebe7f8'],['#b8a9ea','#2d2842']],peach:['Đào',['#fff8f3','#d97b4f','#fde9dc'],['#f2b08c','#3b2a20']],blue:['Xanh trời',['#f6f8fb','#5f87c4','#e4edf9'],['#8fb0e3','#243044']]};
+let theme=localStorage.getItem('mf_theme')||'mint';
+function applyTheme(){const T=THEMES[theme]||THEMES.mint,dk=matchMedia('(prefers-color-scheme:dark)').matches,r=document.documentElement.style;if(dk){r.removeProperty('--bg');r.setProperty('--ac',T[2][0]);r.setProperty('--ac2',T[2][1])}else{r.setProperty('--bg',T[1][0]);r.setProperty('--ac',T[1][1]);r.setProperty('--ac2',T[1][2])}document.querySelector('meta[name=theme-color]').content=dk?'#14181f':T[1][1]}
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change',applyTheme);
 let data=D0(),tab='home',rm=today().slice(0,7),fq='',fmn='',hid=0;
 const expCats=()=>data.categories.filter(c=>c!=='Lương');
 
@@ -99,26 +103,26 @@ function form(title,fs,ok,btn='Lưu'){open(`<h3>${title}</h3>`+fs.map(field).joi
 const ACC=[['bank','Ngân hàng'],['cash','Tiền mặt']],accName=a=>a==='cash'?'Tiền mặt':'Ngân hàng';
 const TABS=[['home','Tổng quan','◉'],['tx','Giao dịch','☰'],['rep','Báo cáo','◔'],['debt','Mượn & SPay','⇄'],['set','Cài đặt','⚙']];
 function draw(){$('#nav').innerHTML=TABS.map(t=>`<button class="${t[0]===tab?'on':''}" onclick="tab='${t[0]}';draw();scrollTo(0,0)"><span>${t[2]}</span>${t[1]}</button>`).join('');$('#view').innerHTML=({home:vHome,tx:vTx,rep:vRep,debt:vDebt,set:vSet})[tab]();if(tab==='tx')listTx()}
-const txRow=t=>{const inn=t.kind==='income'||t.kind==='transfer_in',lock=t.system||t.spayPayment;return`<div class="it"${lock?'':` onclick="txSheet('${t.id}')"`}><div><b>${esc(t.note||t.category)}</b><small>${esc(t.category||'')} · ${vn(t.date)} · ${accName(t.account)}${lock?' · liên kết':''}</small></div><b class="${inn?'pos':'neg'}">${inn?'+':'−'}${money(t.amount)}</b></div>`};
+const txRow=t=>{const inn=t.kind==='income'||t.kind==='transfer_in',lock=t.system||t.spayPayment;return`<div class="it"${t.transferId?` onclick="delTr('${t.transferId}')"`:lock?'':` onclick="txSheet('${t.id}')"`}><div><b>${esc(t.note||t.category)}</b><small>${esc(t.category||'')} · ${vn(t.date)} · ${accName(t.account)}${lock?' · liên kết':''}</small></div><b class="${inn?'pos':'neg'}">${inn?'+':'−'}${money(t.amount)}</b></div>`};
 
 /* ---------- Thêm / sửa giao dịch ---------- */
 const suggest=()=>{const m={};data.transactions.filter(t=>t.kind==='expense'&&!t.system).slice(-120).forEach(t=>{const k=t.note+'|'+t.category;m[k]=m[k]||{note:t.note,category:t.category,amount:t.amount,n:0};m[k].n++;m[k].amount=t.amount});return Object.values(m).sort((a,b)=>b.n-a.n).slice(0,5)};
 function txSheet(id){
  const old=id?data.transactions.find(t=>t.id===id):null;
  const s=old?{...old,amount:fNum(old.amount)}:{kind:'expense',date:today(),account:'bank',category:'',amount:'',note:''};
- const cats=()=>s.kind==='income'?INC:expCats(),sync=()=>{if($('#a')){s.amount=$('#a').value;s.date=$('#d').value;s.note=$('#nt').value}};
+ const cats=()=>s.kind==='income'?INC:s.kind==='transfer'?[]:expCats(),sync=()=>{if($('#a')){s.amount=$('#a').value;s.date=$('#d').value;s.note=$('#nt').value}};
  const paint=()=>{
   if(!cats().includes(s.category))s.category=cats()[0]||'Khác';
   const sug=s.kind==='expense'&&!old?suggest():[];
-  open(`<h3>${old?'Sửa':'Thêm'} giao dịch</h3><div class="seg"><button data-k="expense" class="${s.kind==='expense'?'on':''}">Chi tiêu</button><button data-k="income" class="${s.kind==='income'?'on':''}">Thu nhập</button></div>
+  open(`<h3>${old?'Sửa':'Thêm'} giao dịch</h3><div class="seg"><button data-k="expense" class="${s.kind==='expense'?'on':''}">Chi tiêu</button><button data-k="income" class="${s.kind==='income'?'on':''}">Thu nhập</button>${old?'':`<button data-k="transfer" class="${s.kind==='transfer'?'on':''}">Chuyển tiền</button>`}</div>
   <input id="a" class="big" inputmode="numeric" placeholder="0 ₫" value="${esc(s.amount)}" oninput="fmt(this)">
   ${sug.length?`<div class="chips">${sug.map((x,i)=>`<button class="chip alt" data-s="${i}">${esc(x.note)}</button>`).join('')}</div>`:''}
   <div class="chips">${cats().map(c=>`<button class="chip ${c===s.category?'on':''}" data-c="${esc(c)}">${esc(c)}</button>`).join('')}</div>
-  <div class="chips">${ACC.map(a=>`<button class="chip ${s.account===a[0]?'on':''}" data-ac="${a[0]}">${a[1]}</button>`).join('')}</div>
+  ${s.kind==='transfer'?`<div class="chips"><button class="chip ${s.dir!=='c2b'?'on':''}" data-dir="b2c">Ngân hàng → Tiền mặt (rút)</button><button class="chip ${s.dir==='c2b'?'on':''}" data-dir="c2b">Tiền mặt → Ngân hàng (gửi)</button></div><p class="mut sm" style="margin:-4px 0 10px">Chuyển giữa hai tài khoản không tính là thu nhập hay chi tiêu.</p>`:`<div class="chips">${ACC.map(a=>`<button class="chip ${s.account===a[0]?'on':''}" data-ac="${a[0]}">${a[1]}</button>`).join('')}</div>`}
   <div class="grid2"><div class="f"><label>Ngày</label><input id="d" type="date" value="${s.date}"></div><div class="f"><label>Nội dung</label><input id="nt" value="${esc(s.note)}" placeholder="Trà sữa, xăng..."></div></div>
   <button class="btn" id="ok">Lưu giao dịch</button>${old?'<button class="btn del" id="del">Xóa giao dịch</button>':''}`);
-  sh.querySelectorAll('[data-k],[data-c],[data-ac],[data-s]').forEach(b=>b.onclick=()=>{sync();const d=b.dataset;if(d.k)s.kind=d.k;if(d.c!==undefined)s.category=d.c;if(d.ac)s.account=d.ac;if(d.s!==undefined){const x=sug[d.s];s.note=x.note;s.category=x.category;s.amount=fNum(x.amount)}paint()});
-  $('#ok').onclick=()=>{sync();const amt=+String(s.amount).replace(/\D/g,'');if(!amt||!okDate(s.date))return alert('Nhập số tiền và ngày hợp lệ.');const r={...(old||{}),id:old?old.id:uid(),kind:s.kind,date:s.date,note:s.note.trim()||s.category,amount:amt,category:s.category,account:s.account};old?Object.assign(old,r):data.transactions.push(r);close();save()};
+  sh.querySelectorAll('[data-k],[data-c],[data-ac],[data-s],[data-dir]').forEach(b=>b.onclick=()=>{sync();const d=b.dataset;if(d.dir)s.dir=d.dir;if(d.k)s.kind=d.k;if(d.c!==undefined)s.category=d.c;if(d.ac)s.account=d.ac;if(d.s!==undefined){const x=sug[d.s];s.note=x.note;s.category=x.category;s.amount=fNum(x.amount)}paint()});
+  $('#ok').onclick=()=>{sync();const amt=+String(s.amount).replace(/\D/g,'');if(!amt||!okDate(s.date))return alert('Nhập số tiền và ngày hợp lệ.');if(s.kind==='transfer'){const f=s.dir==='c2b'?'cash':'bank',t=f==='bank'?'cash':'bank',tid=uid(),nt=s.note.trim()||(f==='bank'?'Rút tiền mặt':'Gửi tiền vào ngân hàng');data.transactions.push({id:uid(),kind:'transfer_out',date:s.date,note:nt,amount:amt,category:'Chuyển tiền',account:f,memo:'Chuyển sang '+accName(t),system:true,transferId:tid},{id:uid(),kind:'transfer_in',date:s.date,note:nt,amount:amt,category:'Chuyển tiền',account:t,memo:'Nhận từ '+accName(f),system:true,transferId:tid});close();save();return}const r={...(old||{}),id:old?old.id:uid(),kind:s.kind,date:s.date,note:s.note.trim()||s.category,amount:amt,category:s.category,account:s.account};old?Object.assign(old,r):data.transactions.push(r);close();save()};
   if($('#del'))$('#del').onclick=()=>{if(confirm('Xóa giao dịch này?')){data.transactions=data.transactions.filter(t=>t.id!==old.id);close();save()}};
   if(!old&&!s.amount)$('#a').focus()};
  paint()}
@@ -140,6 +144,7 @@ function vHome(){
  <div class="grid2"><div class="card"><small class="mut">Thu tháng này</small><div><b class="pos">${money(inc(a,z))}</b></div></div><div class="card"><small class="mut">Chi tháng này</small><div><b class="neg">${money(sum(it))}</b></div></div></div>
  ${alerts.length?`<h4>Ngân sách sắp hết</h4>`+alerts.map(([c,s,l])=>`<div class="it"><div><b>${esc(c)}</b><small>${money(s)} / ${money(l)}</small></div><b class="${s>l?'neg':''}">${Math.round(s/l*100)}%</b></div>`).join(''):''}
  <h4>Gần đây</h4>${[...data.transactions].sort((x,y)=>y.date.localeCompare(x.date)).slice(0,6).map(txRow).join('')||'<p class="mut c">Bấm ＋ để thêm giao dịch đầu tiên.</p>'}`}
+function delTr(id){if(confirm('Xóa lần chuyển tiền này (cả hai dòng)?')){data.transactions=data.transactions.filter(t=>t.transferId!==id);save()}}
 function addSave(){const v=n('sv');if(v<1)return alert('Nhập số tiền để dành.');data.weeklySavings.push({id:uid(),weekStart:wk(today()),amount:v,note:'',createdAt:today()});save()}
 
 /* ---------- Giao dịch ---------- */
@@ -192,13 +197,15 @@ function vSet(){const fresh=!data.transactions.length&&!data.adjustments.length&
  return `<h2>Cài đặt</h2>
  <div class="card"><h3>Số dư</h3>${fresh?`<button class="btn soft" style="margin-top:0" onclick="initForm()">Đặt số dư ban đầu</button>`:`<div class="grid2"><button class="btn soft" style="margin:0" onclick="adjForm('bank')">Chỉnh số dư ngân hàng</button><button class="btn soft" style="margin:0" onclick="adjForm('cash')">Chỉnh số dư tiền mặt</button></div>`}${data.adjustments.slice(-3).reverse().map(a=>`<div class="mut sm" style="margin-top:6px">${vn(a.date)} · ${accName(a.account)} · ${a.delta>=0?'+':'−'}${money(Math.abs(a.delta))} · ${esc(a.reason||'Điều chỉnh')}</div>`).join('')}</div>
  <div class="card"><h3>Danh mục chi tiêu</h3><div class="chips">${expCats().map(c=>`<button class="chip" onclick="delCat('${esc(c).replace(/'/g,'\\x27')}')">${esc(c)} ✕</button>`).join('')}</div><div class="row" style="gap:8px"><input id="nc" placeholder="Danh mục mới"><button class="sm-b" style="white-space:nowrap" onclick="addCat()">Thêm</button></div></div>
+ <div class="card"><h3>Màu giao diện</h3><div class="chips" style="margin:0">${Object.entries(THEMES).map(([k,v])=>`<button class="chip ${k===theme?'on':''}" onclick="theme='${k}';localStorage.setItem('mf_theme',theme);applyTheme();draw()">${v[0]}</button>`).join('')}</div></div>
  <div class="card"><h3>Khóa ứng dụng</h3><p class="mut sm" style="margin-top:0">PIN chỉ che màn hình trước người xung quanh. Dữ liệu trên máy không được mã hóa.</p><button class="btn soft" style="margin:0" onclick="pinForm()">${sec.h?'Đổi PIN':'Đặt PIN'}</button>${sec.h?'<button class="btn del" onclick="sec={last:sec.last};saveSec();draw()">Tắt PIN</button>':''}</div>
- <div class="card"><h3>Sao lưu</h3><p class="mut sm" style="margin-top:0">${sec.last?'Lần gần nhất: '+new Date(sec.last).toLocaleString('vi-VN'):'Chưa sao lưu lần nào.'} Giữ thêm một bản ngoài điện thoại.</p><button class="btn" style="margin-top:0" onclick="exp()">Xuất file sao lưu (JSON)</button><button class="btn soft" onclick="$('#imp').click()">Khôi phục từ file</button><p class="mut sm">Nhập được cả file sao lưu của bản cũ.</p></div>`}
+ <div class="card"><h3>Sao lưu</h3><p class="mut sm" style="margin-top:0">${sec.last?'Lần gần nhất: '+new Date(sec.last).toLocaleString('vi-VN'):'Chưa sao lưu lần nào.'} Giữ thêm một bản ngoài điện thoại.</p><button class="btn" style="margin-top:0" onclick="exp()">Xuất file sao lưu (JSON)</button><button class="btn soft" onclick="mailBackup()">Gửi sao lưu qua mail</button><button class="btn soft" onclick="$('#imp').click()">Khôi phục từ file</button><p class="mut sm">Nhập được cả file sao lưu của bản cũ.</p></div>`}
 function initForm(){form('Số dư ban đầu',[{id:'f1',l:'Ngân hàng (₫)',t:'$'},{id:'f2',l:'Tiền mặt (₫)',t:'$'}],()=>{data.initial={bank:n('f1'),cash:n('f2')};close();save()})}
 function adjForm(a){const cur=balances()[a];form('Chỉnh số dư '+accName(a),[{id:'f1',l:'Số dư thực tế (hiện web ghi '+money(cur)+')',t:'$',v:fNum(cur)},{id:'f2',l:'Lý do',p:'Đối chiếu số dư'}],()=>{const t=n('f1'),d=t-cur;if(!d){close();return}data.adjustments.push({id:uid(),account:a,delta:d,reason:g('f2'),date:today()});close();save()})}
 function addCat(){const c=g('nc');if(!c)return;if(data.categories.some(x=>x.toLowerCase()===c.toLowerCase()))return alert('Danh mục đã tồn tại.');data.categories.push(c);save()}
 function delCat(c){if(data.transactions.some(t=>t.category===c)||data.spaylater.some(t=>t.category===c))return alert('Danh mục đang được dùng nên không xóa được.');if(confirm('Xóa danh mục '+c+'?')){data.categories=data.categories.filter(x=>x!==c);save()}}
 function pinForm(){form(sec.h?'Đổi PIN':'Đặt PIN',[{id:'f1',l:'PIN 4–6 chữ số',t:'password'}],async()=>{const p=g('f1');if(!/^\d{4,6}$/.test(p))return alert('PIN phải gồm 4–6 chữ số.');sec.s=uid();sec.h=await H(p,sec.s);saveSec();close();draw()})}
+async function mailBackup(){const f=new File([JSON.stringify({app:'My Finance',version:4,exportedAt:new Date().toISOString(),data},null,2)],'my-finance-backup-'+today()+'.json',{type:'application/json'});try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Sao lưu My Finance '+vn(today()),text:'File sao lưu My Finance'});sec.last=Date.now();saveSec();draw();return}}catch(e){if(e.name==='AbortError')return}exp();location.href='mailto:?subject='+encodeURIComponent('Sao lưu My Finance '+vn(today()))+'&body='+encodeURIComponent('Hãy đính kèm file my-finance-backup vừa tải về.')}
 function exp(){const b=new Blob([JSON.stringify({app:'My Finance',version:4,exportedAt:new Date().toISOString(),data},null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='my-finance-backup-'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1e3);sec.last=Date.now();saveSec();draw()}
 $('#imp').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const p=JSON.parse(await f.text()),x=p.data||p;if(!x.initial||!Array.isArray(x.transactions)||x.transactions.some(t=>!t||!['income','expense','transfer_in','transfer_out'].includes(t.kind)||!(+t.amount>0)||!okDate(t.date)||!['bank','cash'].includes(t.account)))throw 0;if(confirm('Khôi phục sẽ thay toàn bộ dữ liệu hiện tại. Bạn đã sao lưu chưa?')){data=norm(x);await save();alert('Đã khôi phục dữ liệu.')}}catch(err){alert('File sao lưu không hợp lệ.')}e.target.value=''};
 
@@ -207,6 +214,6 @@ const lock=()=>{if(sec.h){$('#lock').classList.add('on');$('#pin').value='';$('#
 const unlock=async()=>{if(await H($('#pin').value,sec.s)===sec.h)$('#lock').classList.remove('on');else $('#lm').textContent='PIN không đúng.'};
 $('#unl').onclick=unlock;$('#pin').onkeydown=e=>{if(e.key==='Enter')unlock()};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)hid=Date.now();else if(hid&&Date.now()-hid>3e5)lock()});
-(async()=>{let x=await kvGet('data'),mig=!x;if(mig){try{x=JSON.parse(localStorage.getItem('myFinancePersonal_v1'))}catch(e){}}data=norm(x);if(mig&&x)kvSet('data',data);navigator.storage&&navigator.storage.persist&&navigator.storage.persist();lock();draw()})();
+applyTheme();(async()=>{let x=await kvGet('data'),mig=!x;if(mig){try{x=JSON.parse(localStorage.getItem('myFinancePersonal_v1'))}catch(e){}}data=norm(x);if(mig&&x)kvSet('data',data);navigator.storage&&navigator.storage.persist&&navigator.storage.persist();lock();draw()})();
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js');
 </script></body></html>
