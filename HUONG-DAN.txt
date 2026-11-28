@@ -1,0 +1,8 @@
+CÀI MY FINANCE NHƯ MỘT APP (PWA)
+1. Đưa cả thư mục này lên một địa chỉ https miễn phí: GitHub Pages, Cloudflare Pages hoặc Netlify (kéo thả thư mục là xong).
+2. Mở địa chỉ đó trên điện thoại:
+   - iPhone (Safari): Chia sẻ → Thêm vào MH chính.
+   - Android (Chrome): Menu ⋮ → Cài đặt ứng dụng / Thêm vào màn hình chính.
+3. Sau lần mở đầu, app chạy offline hoàn toàn. Dữ liệu nằm trong máy bạn, không gửi đi đâu.
+4. Mở app, vào Cài đặt → Khôi phục từ file để nhập file sao lưu của bản cũ.
+Lưu ý: dữ liệu gắn với địa chỉ web. Đổi địa chỉ thì app sẽ trống, hãy xuất sao lưu trước khi đổi.
